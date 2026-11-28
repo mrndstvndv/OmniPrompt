@@ -4,30 +4,35 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,6 +44,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -119,68 +125,16 @@ fun UpdatesSettingsScreen(
             )
         }
 
-        if (latestUpdate != null) {
+        latestUpdate?.let { update ->
             item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors =
-                        CardDefaults.cardColors(
-                            containerColor =
-                                MaterialTheme.colorScheme.primaryContainer.copy(
-                                    alpha = 0.9f,
-                                ),
-                        ),
-                    shape = RoundedCornerShape(12.dp),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.SystemUpdate,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            )
-                            Text(
-                                text = "New Update: ${latestUpdate!!.version}",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            )
-                        }
-
-                        if (latestUpdate!!.changelog.isNotBlank()) {
-                            MarkdownText(
-                                markdown = latestUpdate!!.changelog,
-                                color =
-                                    MaterialTheme.colorScheme.onPrimaryContainer.copy(
-                                        alpha = 0.8f,
-                                    ),
-                                linkColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            )
-                        }
-
-                        Button(
-                            onClick = {
-                                val browserIntent =
-                                    Intent(
-                                        Intent.ACTION_VIEW,
-                                        Uri.parse(latestUpdate!!.downloadUrl),
-                                    )
-                                browserIntent.flags = Intent.FLAG_ACTIVITY_NEW_TASK
-                                context.startActivity(browserIntent)
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(8.dp),
-                        ) {
-                            Text("Download Update")
-                        }
-                    }
-                }
+                UpdateAvailableCard(
+                    update = update,
+                    onDownload = {
+                        val browserIntent = Intent(Intent.ACTION_VIEW, Uri.parse(update.downloadUrl))
+                        browserIntent.flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                        context.startActivity(browserIntent)
+                    },
+                )
             }
         }
 
@@ -321,7 +275,7 @@ fun UpdatesSettingsScreen(
                         updateResult = null
                     },
                 ) {
-                    Text("Download")
+                    Text(stringResource(R.string.updates_download))
                 }
             },
             dismissButton = {
@@ -360,5 +314,92 @@ fun UpdatesSettingsScreen(
                 }
             },
         )
+    }
+}
+
+@Composable
+private fun UpdateAvailableCard(
+    update: GitHubUpdateChecker.UpdateResult,
+    onDownload: () -> Unit,
+) {
+    val contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.extraLarge,
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = contentColor,
+    ) {
+        Column(
+            modifier = Modifier.padding(start = 20.dp, top = 20.dp, end = 20.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Box(
+                    modifier =
+                        Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.SystemUpdate,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text =
+                            stringResource(
+                                if (update.isPrerelease) {
+                                    R.string.updates_prerelease_available
+                                } else {
+                                    R.string.updates_new_version_available
+                                },
+                            ),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                    Text(
+                        text = update.version,
+                        style = MaterialTheme.typography.headlineSmall,
+                    )
+                    Text(
+                        text = stringResource(R.string.updates_current_version, BuildConfig.VERSION_NAME),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+
+            if (update.changelog.isNotBlank()) {
+                HorizontalDivider(color = contentColor.copy(alpha = 0.16f))
+                MarkdownText(
+                    markdown = update.changelog,
+                    color = contentColor,
+                    linkColor = MaterialTheme.colorScheme.primary,
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                Button(
+                    onClick = onDownload,
+                    contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Download,
+                        contentDescription = null,
+                        modifier = Modifier.size(ButtonDefaults.IconSize),
+                    )
+                    Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
+                    Text(stringResource(R.string.updates_download))
+                }
+            }
+        }
     }
 }
