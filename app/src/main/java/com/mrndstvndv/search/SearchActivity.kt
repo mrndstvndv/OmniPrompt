@@ -35,6 +35,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.WindowInsets
@@ -79,6 +80,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
@@ -430,10 +432,16 @@ class SearchActivity : ComponentActivity() {
             val showSnowBanner = snowEffectActive && dismissedSnowBannerYear != currentYear
             val snowSimulationState = rememberSnowSimulationState()
             val lastSnowQueryText = remember { mutableStateOf("") }
+            var loadSantaSprite by remember { mutableStateOf(false) }
 
             LaunchedEffect(launchTrigger, snowEffectActive) {
                 if (snowEffectActive && launchTrigger > 0 && textState.text.isEmpty()) {
-                    snowSimulationState.resetForFreshOpen()
+                    val triggerSanta =
+                        motionPreferences.animationsEnabled && SeasonalEasterEgg.shouldTriggerSantaFlyby()
+                    if (triggerSanta) {
+                        loadSantaSprite = true
+                    }
+                    snowSimulationState.resetForFreshOpen(triggerSanta = triggerSanta)
                 }
             }
 
@@ -649,6 +657,14 @@ class SearchActivity : ComponentActivity() {
                 finish()
             }
 
+            fun openSantaAssetPack() {
+                val intent =
+                    Intent(Intent.ACTION_VIEW, SeasonalEasterEgg.SANTA_ASSET_PACK_URL.toUri())
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(intent)
+                finish()
+            }
+
             fun openSystemSettingsScreen() {
                 startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 finish()
@@ -700,11 +716,14 @@ class SearchActivity : ComponentActivity() {
                 Box(
                     Modifier
                         .fillMaxSize()
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                        ) {
-                            finish()
+                        .pointerInput(snowEffectActive) {
+                            detectTapGestures { offset ->
+                                if (snowEffectActive && snowSimulationState.hitTestSanta(offset)) {
+                                    openSantaAssetPack()
+                                } else {
+                                    finish()
+                                }
+                            }
                         },
                 ) {
                     Box(
@@ -739,6 +758,7 @@ class SearchActivity : ComponentActivity() {
                             enabled = true,
                             animate = motionPreferences.animationsEnabled,
                             isDarkTheme = LocalIsDarkTheme.current,
+                            loadSantaSprite = loadSantaSprite,
                             modifier =
                                 Modifier
                                     .fillMaxSize()

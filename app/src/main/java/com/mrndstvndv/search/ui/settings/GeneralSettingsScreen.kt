@@ -492,6 +492,7 @@ fun AppearanceSettingsScreen(
     val firstResultColorAnimationEnabled by settingsRepository.firstResultColorAnimationEnabled.collectAsState()
     val alwaysShowEnterBadge by settingsRepository.alwaysShowEnterBadge.collectAsState()
     val decemberSnowEnabled by settingsRepository.decemberSnowEnabled.collectAsState()
+    val context = LocalContext.current
     val showSeasonalSnowSetting = remember(highlightDecemberSnow) { SeasonalEasterEgg.isDecember() || highlightDecemberSnow }
     val listState = rememberLazyListState()
 
@@ -790,6 +791,46 @@ fun AppearanceSettingsScreen(
                                 checked = decemberSnowEnabled,
                                 onCheckedChange = settingsRepository::setDecemberSnowEnabled,
                             )
+                            SettingsDivider()
+                            Row(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clip(MaterialTheme.shapes.extraLarge)
+                                        .clickable {
+                                            context.startActivity(
+                                                Intent(
+                                                    Intent.ACTION_VIEW,
+                                                    Uri.parse(SeasonalEasterEgg.SANTA_ASSET_PACK_URL),
+                                                ),
+                                            )
+                                        }
+                                        .padding(horizontal = 20.dp, vertical = 18.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(
+                                    modifier =
+                                        Modifier
+                                            .weight(1f)
+                                            .padding(end = 16.dp),
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.appearance_seasonal_artwork_credit),
+                                        style = MaterialTheme.typography.bodyLarge,
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.appearance_seasonal_artwork_credit_subtitle),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                     }
                 }

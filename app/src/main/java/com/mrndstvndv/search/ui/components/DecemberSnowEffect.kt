@@ -1,11 +1,15 @@
 package com.mrndstvndv.search.ui.components
 
+import android.graphics.BitmapFactory
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -13,18 +17,30 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.mrndstvndv.search.R
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.random.Random
@@ -34,6 +50,13 @@ private const val RIDGE_BUCKETS = 64
 private const val BURST_CAPACITY = 112
 private const val MAX_RIDGE_DP = 6.2f
 private const val MAX_DT_SECONDS = 0.05f
+private const val SANTA_FRAME_COUNT = 8
+private const val SANTA_FPS = 13f
+private const val SANTA_FLYBY_DURATION_SEC = 4.5f
+private const val SANTA_START_DELAY_SEC = 0.2f
+private const val SANTA_WIDTH_DP = 198f
+private const val SANTA_ASPECT_H_OVER_W = 136f / 360f
+private const val SANTA_SPARKLE_CAPACITY = 48
 
 internal class AmbientFlake(
     var xNorm: Float,
@@ -61,6 +84,18 @@ internal class BurstParticle(
     var maxLife: Float = 0.7f,
     var baseAlpha: Float = 0.9f,
     var flutterPhase: Float = 0f,
+)
+
+internal class SantaSparkle(
+    var active: Boolean = false,
+    var xPx: Float = 0f,
+    var yPx: Float = 0f,
+    var vxDp: Float = 0f,
+    var vyDp: Float = 0f,
+    var radiusDp: Float = 1.4f,
+    var life: Float = 0f,
+    var maxLife: Float = 0.8f,
+    var warmGold: Boolean = true,
 )
 
 internal data class FrostSegment(
@@ -129,13 +164,28 @@ class SnowSimulationState internal constructor(
         Array(BURST_CAPACITY) { BurstParticle() }
     private var burstCursor = 0
 
+    internal var santaActive: Boolean = false
+        private set
+    internal var santaElapsedSec: Float = 0f
+        private set
+    internal var santaTrackYFraction: Float = 0.14f
+        private set
+    internal var santaFromRight: Boolean = false
+        private set
+    internal var santaBoundsPx: Rect = Rect.Zero
+        private set
+    internal val santaSparkles: Array<SantaSparkle> =
+        Array(SANTA_SPARKLE_CAPACITY) { SantaSparkle() }
+    private var santaSparkleCursor = 0
+    private var santaSparkleAccumulator = 0f
+
     internal val frostGeometry: FrostCrystalGeometry = buildFrostGeometry()
 
     init {
         seedInitialRidge()
     }
 
-    fun resetForFreshOpen() {
+    fun resetForFreshOpen(triggerSanta: Boolean = false) {
         idleSeconds = 4f
         isQueryEmpty = true
         targetFrost = 0.88f
@@ -144,7 +194,43 @@ class SnowSimulationState internal constructor(
         for (particle in burstParticles) {
             particle.active = false
         }
+        if (triggerSanta) {
+            triggerSantaFlyby()
+        } else {
+            clearSantaFlyby()
+        }
         frameTick.longValue++
+    }
+
+    fun triggerSantaFlyby(fromRight: Boolean = random.nextBoolean()) {
+        santaActive = true
+        santaElapsedSec = -SANTA_START_DELAY_SEC
+        santaFromRight = fromRight
+        // Random Y biased across the top / upper-sky region (8%..36% down)
+        santaTrackYFraction = 0.08f + random.nextFloat() * 0.28f
+        santaSparkleAccumulator = 0f
+        for (sparkle in santaSparkles) {
+            sparkle.active = false
+        }
+        frameTick.longValue++
+    }
+
+    fun clearSantaFlyby() {
+        santaActive = false
+        santaElapsedSec = 0f
+        santaBoundsPx = Rect.Zero
+        for (sparkle in santaSparkles) {
+            sparkle.active = false
+        }
+    }
+
+    fun hitTestSanta(tapOffsetPx: Offset): Boolean {
+        if (!santaActive) return false
+        val bounds = santaBoundsPx
+        if (bounds.width <= 0f || bounds.height <= 0f) return false
+        val pad = 16f * viewportDensity
+        return tapOffsetPx.x in (bounds.left - pad)..(bounds.right + pad) &&
+            tapOffsetPx.y in (bounds.top - pad)..(bounds.bottom + pad)
     }
 
     fun onQueryChanged(
@@ -247,7 +333,103 @@ class SnowSimulationState internal constructor(
             p.yDp += p.vyDp * dt
         }
 
+        // Advance Santa sleigh flyby & trailing stardust sparkles
+        if (santaActive) {
+            santaElapsedSec += dt
+            if (santaElapsedSec in 0f..SANTA_FLYBY_DURATION_SEC) {
+                val progress = (santaElapsedSec / SANTA_FLYBY_DURATION_SEC).coerceIn(0f, 1f)
+                val spriteW = SANTA_WIDTH_DP * density
+                val spriteH = spriteW * SANTA_ASPECT_H_OVER_W
+                val x = computeSantaLeftPx(progress, safeW, spriteW, density)
+                val y = computeSantaTopPx(progress, safeH, spriteH, density)
+                santaBoundsPx = Rect(x, y, x + spriteW, y + spriteH)
+                santaSparkleAccumulator += dt * 30f
+                while (santaSparkleAccumulator >= 1f) {
+                    santaSparkleAccumulator -= 1f
+                    val runnerFracX =
+                        if (santaFromRight) {
+                            0.72f + random.nextFloat() * 0.14f
+                        } else {
+                            0.14f + random.nextFloat() * 0.14f
+                        }
+                    spawnSantaSparkle(
+                        runnerXPx = x + spriteW * runnerFracX,
+                        runnerYPx = y + spriteH * (0.68f + random.nextFloat() * 0.20f),
+                        fromRight = santaFromRight,
+                    )
+                }
+            } else {
+                santaBoundsPx = Rect.Zero
+                if (santaElapsedSec > SANTA_FLYBY_DURATION_SEC + 1.25f) {
+                    santaActive = false
+                }
+            }
+        }
+        for (sp in santaSparkles) {
+            if (!sp.active) continue
+            sp.life += dt
+            if (sp.life >= sp.maxLife) {
+                sp.active = false
+                continue
+            }
+            sp.xPx += sp.vxDp * density * dt
+            sp.yPx += sp.vyDp * density * dt
+            sp.vyDp += 18f * dt
+        }
+
         frameTick.longValue++
+    }
+
+    internal fun computeSantaLeftPx(
+        progress: Float,
+        viewportWidthPx: Float,
+        spriteWidthPx: Float,
+        density: Float,
+    ): Float {
+        val travelPx = viewportWidthPx + spriteWidthPx + 24f * density
+        return if (santaFromRight) {
+            viewportWidthPx - progress * travelPx
+        } else {
+            -spriteWidthPx + progress * travelPx
+        }
+    }
+
+    internal fun computeSantaTopPx(
+        progress: Float,
+        viewportHeightPx: Float,
+        spriteHeightPx: Float,
+        density: Float,
+    ): Float {
+        val bar = searchBarBoundsInRoot
+        val minTop = 44f * density
+        val maxTop =
+            if (bar.width > 1f && bar.top > minTop + spriteHeightPx + 14f * density) {
+                bar.top - spriteHeightPx - 14f * density
+            } else {
+                max(minTop, viewportHeightPx * 0.38f)
+            }
+        val baseTop = (santaTrackYFraction * viewportHeightPx).coerceIn(minTop, maxTop)
+        val bobPx = sin(progress * 2f * PI.toFloat() * 2.0f) * 8f * density
+        return baseTop + bobPx
+    }
+
+    private fun spawnSantaSparkle(
+        runnerXPx: Float,
+        runnerYPx: Float,
+        fromRight: Boolean,
+    ) {
+        val sp = santaSparkles[santaSparkleCursor]
+        santaSparkleCursor = (santaSparkleCursor + 1) % SANTA_SPARKLE_CAPACITY
+        sp.active = true
+        sp.xPx = runnerXPx
+        sp.yPx = runnerYPx
+        val driftSpeed = 16f + random.nextFloat() * 24f
+        sp.vxDp = if (fromRight) driftSpeed else -driftSpeed
+        sp.vyDp = (random.nextFloat() - 0.35f) * 14f
+        sp.radiusDp = 0.85f + random.nextFloat() * 1.45f
+        sp.life = 0f
+        sp.maxLife = 0.45f + random.nextFloat() * 0.45f
+        sp.warmGold = random.nextFloat() < 0.68f
     }
 
     internal fun computeFlakePx(
@@ -555,7 +737,7 @@ private fun pillTopOffsetPx(
 }
 
 @Composable
-fun rememberSnowSimulationState(): SnowSimulationState = remember { SnowSimulationState() }
+fun rememberSnowSimulationState(): SnowSimulationState = remember { SnowSimulationState(seed = Random.nextInt()) }
 
 /**
  * Full-screen ambient snowfall layer placed behind the search UI content.
@@ -567,9 +749,25 @@ fun SnowfallBackgroundOverlay(
     enabled: Boolean,
     animate: Boolean,
     isDarkTheme: Boolean,
+    loadSantaSprite: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     if (!enabled) return
+
+    val context = LocalContext.current
+    var santaSpriteSheet by remember { mutableStateOf<ImageBitmap?>(null) }
+
+    LaunchedEffect(loadSantaSprite, animate) {
+        if (loadSantaSprite && animate && santaSpriteSheet == null) {
+            santaSpriteSheet =
+                withContext(Dispatchers.IO) {
+                    BitmapFactory.decodeResource(
+                        context.resources,
+                        R.drawable.santa_sleigh_spritesheet,
+                    )?.asImageBitmap()
+                }
+        }
+    }
 
     LaunchedEffect(enabled, animate, state) {
         if (!animate) return@LaunchedEffect
@@ -636,6 +834,96 @@ fun SnowfallBackgroundOverlay(
                 color = coreColor.copy(alpha = alpha),
                 radius = radiusPx,
                 center = center,
+            )
+        }
+
+        if (animate) {
+            drawSantaFlyby(
+                state = state,
+                spriteSheet = santaSpriteSheet,
+                isDarkTheme = isDarkTheme,
+            )
+        }
+    }
+}
+
+private fun DrawScope.drawSantaFlyby(
+    state: SnowSimulationState,
+    spriteSheet: ImageBitmap?,
+    isDarkTheme: Boolean,
+) {
+    // Draw trailing stardust sparkles from sleigh runners
+    val goldColor = if (isDarkTheme) Color(0xFFFFE082) else Color(0xFFE6A21E)
+    val icyColor = if (isDarkTheme) Color(0xFFE3F4FF) else Color(0xFF7CB7EA)
+    for (sp in state.santaSparkles) {
+        if (!sp.active) continue
+        val t = (sp.life / sp.maxLife).coerceIn(0f, 1f)
+        val alpha = ((1f - t) * (1f - t) * 0.85f).coerceIn(0f, 1f)
+        if (alpha <= 0.01f) continue
+        val col = if (sp.warmGold) goldColor else icyColor
+        val rPx = sp.radiusDp * density * (1f - t * 0.45f)
+        val center = Offset(sp.xPx, sp.yPx)
+        drawCircle(color = col.copy(alpha = alpha * 0.3f), radius = rPx * 2.2f, center = center)
+        drawCircle(color = col.copy(alpha = alpha), radius = rPx, center = center)
+    }
+
+    if (!state.santaActive || spriteSheet == null) return
+    val elapsed = state.santaElapsedSec
+    if (elapsed < 0f || elapsed > SANTA_FLYBY_DURATION_SEC) return
+
+    val progress = (elapsed / SANTA_FLYBY_DURATION_SEC).coerceIn(0f, 1f)
+    val frameWidth = spriteSheet.width
+    val frameHeight = spriteSheet.height / SANTA_FRAME_COUNT
+    if (frameWidth <= 0 || frameHeight <= 0) return
+
+    val frameIndex = ((elapsed * SANTA_FPS).toInt() % SANTA_FRAME_COUNT).coerceIn(0, SANTA_FRAME_COUNT - 1)
+    val dstW = (SANTA_WIDTH_DP * density).roundToInt().coerceAtLeast(1)
+    val dstH = (dstW * (frameHeight.toFloat() / frameWidth.toFloat())).roundToInt().coerceAtLeast(1)
+
+    val xPx = state.computeSantaLeftPx(progress, size.width, dstW.toFloat(), density)
+    val yPx = state.computeSantaTopPx(progress, size.height, dstH.toFloat(), density)
+    val baseTiltDeg = cos(progress * 2f * PI.toFloat() * 2.0f) * 2.4f
+    val signedTiltDeg = if (state.santaFromRight) -baseTiltDeg else baseTiltDeg
+
+    // Soft fade right at both screen edges so entry/exit feels seamless in either direction
+    val edgeAlpha =
+        min(
+            ((xPx + dstW) / (28f * density)).coerceIn(0f, 1f),
+            ((size.width - xPx) / (28f * density)).coerceIn(0f, 1f),
+        )
+    if (edgeAlpha <= 0.01f) return
+
+    val pivot = Offset(xPx + dstW * 0.5f, yPx + dstH * 0.5f)
+    rotate(degrees = signedTiltDeg, pivot = pivot) {
+        scale(
+            scaleX = if (state.santaFromRight) -1f else 1f,
+            scaleY = 1f,
+            pivot = pivot,
+        ) {
+            drawImage(
+                image = spriteSheet,
+                srcOffset = IntOffset(0, frameIndex * frameHeight),
+                srcSize = IntSize(frameWidth, frameHeight),
+                dstOffset = IntOffset(xPx.roundToInt(), yPx.roundToInt()),
+                dstSize = IntSize(dstW, dstH),
+                alpha = edgeAlpha,
+                filterQuality = FilterQuality.Medium,
+            )
+
+            // Subtle warm Rudolph red nose glow at the front of the lead reindeer
+            val noseGlowCenter = Offset(xPx + dstW * 0.905f, yPx + dstH * 0.34f)
+            val glowRadius = 9.5.dp.toPx()
+            drawCircle(
+                brush =
+                    Brush.radialGradient(
+                        0f to Color(0xFFFF3B30).copy(alpha = 0.55f * edgeAlpha),
+                        0.5f to Color(0xFFFF5252).copy(alpha = 0.18f * edgeAlpha),
+                        1f to Color.Transparent,
+                        center = noseGlowCenter,
+                        radius = glowRadius,
+                    ),
+                radius = glowRadius,
+                center = noseGlowCenter,
             )
         }
     }

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AcUnit
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Info
@@ -33,6 +34,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mrndstvndv.search.R
+import com.mrndstvndv.search.util.SeasonalEasterEgg
 import com.mrndstvndv.search.ui.components.settings.SettingsDivider
 import com.mrndstvndv.search.ui.components.settings.SettingsGroup
 import com.mrndstvndv.search.ui.components.settings.SettingsHeader
@@ -88,6 +90,17 @@ fun AboutSettingsScreen(
                     title = stringResource(R.string.about_open_source_licenses),
                     subtitle = stringResource(R.string.about_open_source_licenses_subtitle),
                     onClick = onOpenLicenses,
+                )
+                SettingsDivider()
+                SettingsNavigationRow(
+                    icon = Icons.Rounded.AcUnit,
+                    title = stringResource(R.string.about_seasonal_artwork),
+                    subtitle = stringResource(R.string.about_seasonal_artwork_subtitle),
+                    onClick = {
+                        context.startActivity(
+                            Intent(Intent.ACTION_VIEW, Uri.parse(SeasonalEasterEgg.SANTA_ASSET_PACK_URL)),
+                        )
+                    },
                 )
             }
         }

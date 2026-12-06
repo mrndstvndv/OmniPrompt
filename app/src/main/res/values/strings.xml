@@ -73,6 +73,8 @@
     <string name="about_open_source_licenses_subtitle">View licenses for libraries used by the app</string>
     <string name="about_open_source_licenses_page_subtitle">Tap a library to open its license link in the browser</string>
     <string name="about_open_source_licenses_empty">No matching license links</string>
+    <string name="about_seasonal_artwork">Seasonal artwork</string>
+    <string name="about_seasonal_artwork_subtitle">Low Poly Winter Holiday Pack by Goba Games</string>
 
     <!-- Appearance settings -->
     <string name="appearance_section_results">Results</string>
@@ -139,6 +141,8 @@
     <string name="appearance_section_seasonal_subtitle">Holiday extras that appear automatically in December.</string>
     <string name="appearance_december_snow">Winter snow</string>
     <string name="appearance_december_snow_subtitle">Show falling snow and frost around the search bar during December.</string>
+    <string name="appearance_seasonal_artwork_credit">Holiday artwork by Goba Games</string>
+    <string name="appearance_seasonal_artwork_credit_subtitle">Low Poly Winter Holiday Pack · Tap to view on itch.io</string>
     <string name="snow_banner_title">Winter snow is active</string>
     <string name="snow_banner_subtitle">Tap to disable in Appearance settings</string>
     <string name="snow_banner_action_description">Open snow setting</string>
