@@ -1,5 +1,6 @@
 package com.mrndstvndv.search.util
 
+import androidx.compose.ui.geometry.Offset
 import com.mrndstvndv.search.ui.components.SnowSimulationState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -57,5 +58,41 @@ class SeasonalEasterEggTest {
         assertTrue("Reset should restore ridge", state.ridgeMaxHeightDp() > 1.5f)
         assertTrue("Reset should restore frost", state.frostIntensity > 0.5f)
         assertFalse("Reset should clear burst particles", state.burstParticles.any { it.active })
+    }
+
+    @Test
+    fun santaFlyby_probabilityAndLifecycle() {
+        assertFalse(SeasonalEasterEgg.shouldTriggerSantaFlyby(chance = 0f))
+        assertTrue(SeasonalEasterEgg.shouldTriggerSantaFlyby(chance = 1f))
+
+        val state = SnowSimulationState(seed = 7)
+        assertFalse(state.santaActive)
+
+        state.resetForFreshOpen(triggerSanta = true)
+        assertTrue(state.santaActive)
+
+        // Advance past start delay and into mid-flight so sparkles spawn
+        repeat(40) {
+            state.step(dtSeconds = 0.05f, viewportWidthPx = 1080f, viewportHeightPx = 2400f, density = 3f)
+        }
+        assertTrue("Santa should remain active mid-flight", state.santaActive)
+        assertTrue("Santa runners should emit stardust sparkles", state.santaSparkles.any { it.active })
+        assertTrue("Hit test at Santa center should succeed", state.hitTestSanta(state.santaBoundsPx.center))
+        assertFalse("Hit test far away should fail", state.hitTestSanta(Offset(0f, 2300f)))
+
+        // Advance well past flight duration + sparkle fade
+        repeat(200) {
+            state.step(dtSeconds = 0.05f, viewportWidthPx = 1080f, viewportHeightPx = 2400f, density = 3f)
+        }
+        assertFalse("Santa flyby should finish cleanly after exiting screen", state.santaActive)
+
+        // Verify left-to-right and right-to-left horizontal travel directions
+        state.triggerSantaFlyby(fromRight = false)
+        assertTrue(state.computeSantaLeftPx(0f, 1080f, 594f, 3f) < 0f)
+        assertTrue(state.computeSantaLeftPx(1f, 1080f, 594f, 3f) > 1080f)
+
+        state.triggerSantaFlyby(fromRight = true)
+        assertEquals(1080f, state.computeSantaLeftPx(0f, 1080f, 594f, 3f), 0.01f)
+        assertTrue(state.computeSantaLeftPx(1f, 1080f, 594f, 3f) < -594f)
     }
 }

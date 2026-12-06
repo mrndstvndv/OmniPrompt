@@ -33,6 +33,7 @@ A keyboard-first Android command palette that unifies app launching, device sear
 ## Credits
 
 - **[Blue Line Console](https://github.com/nhirokinet/bluelineconsole)** — The keyboard-first Android launcher that inspired OmniPrompt's core interaction model.
+- **[Low Poly Winter Holiday Pack](https://goba-games.itch.io/low-poly-winter-holiday-pack)** by **Goba Games** — 3D models rendered for the December Santa sleigh easter egg.
 
 ## Building
 
