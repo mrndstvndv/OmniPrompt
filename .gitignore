@@ -29,3 +29,6 @@ performance_evidence.log
 trace_processor
 trace*.md
 trace/**
+*.trace_analysis.md
+cpu-art-*
+*_performance_fix_plan.md

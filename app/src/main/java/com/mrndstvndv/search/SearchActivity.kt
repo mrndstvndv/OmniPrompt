@@ -46,6 +46,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.rounded.AcUnit
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -134,11 +135,16 @@ import com.mrndstvndv.search.ui.components.ContactActionData
 import com.mrndstvndv.search.ui.components.ContactActionSheet
 import com.mrndstvndv.search.ui.components.ItemsList
 import com.mrndstvndv.search.ui.components.SearchField
+import com.mrndstvndv.search.ui.components.SnowSimulationState
+import com.mrndstvndv.search.ui.components.SnowfallBackgroundOverlay
 import com.mrndstvndv.search.ui.components.TriggerChip
 import com.mrndstvndv.search.ui.components.TriggerState
 import com.mrndstvndv.search.ui.components.findTriggerMatch
+import com.mrndstvndv.search.ui.components.rememberSnowSimulationState
+import com.mrndstvndv.search.ui.components.searchBarSnowCap
 import com.mrndstvndv.search.ui.debug.DebugRecompositionOverlay
 import com.mrndstvndv.search.ui.settings.AliasCreationDialog
+import com.mrndstvndv.search.ui.theme.LocalIsDarkTheme
 import com.mrndstvndv.search.ui.theme.LocalIsPureBlack
 import com.mrndstvndv.search.ui.theme.MotionSpeed
 import com.mrndstvndv.search.ui.theme.SearchTheme
@@ -148,6 +154,7 @@ import com.mrndstvndv.search.ui.theme.rememberMotionAwareFloat
 import com.mrndstvndv.search.ui.theme.spatialSpec
 import com.mrndstvndv.search.util.FaviconLoader
 import com.mrndstvndv.search.util.GitHubUpdateChecker
+import com.mrndstvndv.search.util.SeasonalEasterEgg
 import com.mrndstvndv.search.util.loadAppIconBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -413,7 +420,31 @@ class SearchActivity : ComponentActivity() {
             val dismissedVersion by settingsRepository.dismissedVersion.collectAsState()
             val latestUpdate by settingsRepository.latestUpdate.collectAsState()
             val checkPrereleaseBuilds by settingsRepository.checkPrereleaseBuilds.collectAsState()
+            val decemberSnowEnabled by settingsRepository.decemberSnowEnabled.collectAsState()
+            val dismissedSnowBannerYear by settingsRepository.dismissedSnowBannerYear.collectAsState()
             val showEnterBadge = alwaysShowEnterBadge || !hasUsedEnter
+
+            val isDecember = remember(launchTrigger) { SeasonalEasterEgg.isDecember() }
+            val currentYear = remember(launchTrigger) { SeasonalEasterEgg.currentYear() }
+            val snowEffectActive = isDecember && decemberSnowEnabled
+            val showSnowBanner = snowEffectActive && dismissedSnowBannerYear != currentYear
+            val snowSimulationState = rememberSnowSimulationState()
+            val lastSnowQueryText = remember { mutableStateOf("") }
+
+            LaunchedEffect(launchTrigger, snowEffectActive) {
+                if (snowEffectActive && launchTrigger > 0 && textState.text.isEmpty()) {
+                    snowSimulationState.resetForFreshOpen()
+                }
+            }
+
+            LaunchedEffect(textState.text, snowEffectActive) {
+                val prev = lastSnowQueryText.value
+                val curr = textState.text
+                if (snowEffectActive && prev != curr) {
+                    snowSimulationState.onQueryChanged(prev, curr)
+                }
+                lastSnowQueryText.value = curr
+            }
 
             LaunchedEffect(launchTrigger) {
                 if (launchTrigger > 0) {
@@ -608,6 +639,16 @@ class SearchActivity : ComponentActivity() {
                 finish()
             }
 
+            fun openSnowSettingsScreen() {
+                val intent =
+                    Intent(this@SearchActivity, SettingsActivity::class.java)
+                        .putExtra(SettingsActivity.EXTRA_SCREEN, SettingsActivity.SCREEN_APPEARANCE)
+                        .putExtra(SettingsActivity.EXTRA_HIGHLIGHT_SNOW, true)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                startActivity(intent)
+                finish()
+            }
+
             fun openSystemSettingsScreen() {
                 startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 finish()
@@ -692,6 +733,20 @@ class SearchActivity : ComponentActivity() {
                                 }
                             }
                     )
+                    if (snowEffectActive) {
+                        SnowfallBackgroundOverlay(
+                            state = snowSimulationState,
+                            enabled = true,
+                            animate = motionPreferences.animationsEnabled,
+                            isDarkTheme = LocalIsDarkTheme.current,
+                            modifier =
+                                Modifier
+                                    .fillMaxSize()
+                                    .graphicsLayer {
+                                        alpha = animatedFraction
+                                    },
+                        )
+                    }
                     Box(
                         Modifier
                             .fillMaxSize()
@@ -835,6 +890,17 @@ class SearchActivity : ComponentActivity() {
                                             )
                                         }
                                     }
+                                    if (showSnowBanner && !hasVisibleResults) {
+                                        SnowBanner(
+                                            onDismiss = {
+                                                settingsRepository.setDismissedSnowBannerYear(currentYear)
+                                            },
+                                            onOpenSettings = ::openSnowSettingsScreen,
+                                            firstResultHighlightEnabled = firstResultHighlightEnabled,
+                                            firstResultBorderThickness = firstResultBorderThickness,
+                                            translucentResultsEnabled = translucentResultsEnabled,
+                                        )
+                                    }
                                     SearchBar(
                                         textState = textState,
                                         onSearchChange = viewModel::onSearchChange,
@@ -847,6 +913,8 @@ class SearchActivity : ComponentActivity() {
                                         onSubmitSearch = ::submitSearch,
                                         onOpenSettings = ::openSettingsScreen,
                                         onOpenSystemSettings = ::openSystemSettingsScreen,
+                                        snowState = if (snowEffectActive) snowSimulationState else null,
+                                        snowEnabled = snowEffectActive,
                                     )
 
                                     Spacer(modifier = Modifier.height(4.dp))
@@ -913,6 +981,17 @@ class SearchActivity : ComponentActivity() {
                                         )
                                     }
                                 }
+                                if (showSnowBanner && !hasVisibleResults) {
+                                    SnowBanner(
+                                        onDismiss = {
+                                            settingsRepository.setDismissedSnowBannerYear(currentYear)
+                                        },
+                                        onOpenSettings = ::openSnowSettingsScreen,
+                                        firstResultHighlightEnabled = firstResultHighlightEnabled,
+                                        firstResultBorderThickness = firstResultBorderThickness,
+                                        translucentResultsEnabled = translucentResultsEnabled,
+                                    )
+                                }
                                 SearchBar(
                                     textState = textState,
                                     onSearchChange = viewModel::onSearchChange,
@@ -925,6 +1004,8 @@ class SearchActivity : ComponentActivity() {
                                     onSubmitSearch = ::submitSearch,
                                     onOpenSettings = ::openSettingsScreen,
                                     onOpenSystemSettings = ::openSystemSettingsScreen,
+                                    snowState = if (snowEffectActive) snowSimulationState else null,
+                                    snowEnabled = snowEffectActive,
                                 )
 
                                 Spacer(modifier = Modifier.height(4.dp))
@@ -1362,6 +1443,106 @@ private fun UpdateBanner(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SnowBanner(
+    onDismiss: () -> Unit,
+    onOpenSettings: () -> Unit,
+    firstResultHighlightEnabled: Boolean,
+    firstResultBorderThickness: Float,
+    translucentResultsEnabled: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val dismissState =
+        rememberSwipeToDismissBoxState(
+            positionalThreshold = { totalDistance -> totalDistance * 0.6f },
+        )
+
+    LaunchedEffect(dismissState.currentValue) {
+        if (dismissState.currentValue == SwipeToDismissBoxValue.StartToEnd ||
+            dismissState.currentValue == SwipeToDismissBoxValue.EndToStart
+        ) {
+            onDismiss()
+        }
+    }
+
+    SwipeToDismissBox(
+        state = dismissState,
+        backgroundContent = {
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .background(androidx.compose.ui.graphics.Color.Transparent),
+            )
+        },
+        modifier = modifier,
+    ) {
+        val borderStroke =
+            if (firstResultHighlightEnabled && firstResultBorderThickness > 0f) {
+                val borderColor =
+                    MaterialTheme.colorScheme.primary.copy(
+                        alpha = if (translucentResultsEnabled) 0.5f else 0.22f,
+                    )
+                BorderStroke(firstResultBorderThickness.dp, borderColor)
+            } else {
+                null
+            }
+
+        Card(
+            onClick = onOpenSettings,
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 8.dp),
+            colors =
+                CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.9f),
+                ),
+            shape = RoundedCornerShape(12.dp),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+            border = borderStroke,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(16.dp).fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.AcUnit,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(24.dp),
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column {
+                        Text(
+                            text = stringResource(R.string.snow_banner_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                        Text(
+                            text = stringResource(R.string.snow_banner_subtitle),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f),
+                        )
+                    }
+                }
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    contentDescription = stringResource(R.string.snow_banner_action_description),
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f),
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+        }
+    }
+}
+
 @TraceRecomposition(tag = "search-bar", threshold = 2)
 @Composable
 private fun SearchBar(
@@ -1376,9 +1557,18 @@ private fun SearchBar(
     onSubmitSearch: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenSystemSettings: () -> Unit,
+    snowState: SnowSimulationState? = null,
+    snowEnabled: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    Box(modifier = modifier) {
+    Box(
+        modifier =
+            modifier.searchBarSnowCap(
+                state = snowState,
+                enabled = snowEnabled,
+                isDarkTheme = LocalIsDarkTheme.current,
+            ),
+    ) {
         SearchField(
             modifier =
                 Modifier
@@ -1411,6 +1601,8 @@ private fun SearchBar(
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { onSubmitSearch() }),
             onBackspaceAtStart = triggerState?.let { { onDismissTrigger() } },
+            snowState = snowState,
+            snowEnabled = snowEnabled,
         )
 
         if (settingsIconPosition == SettingsIconPosition.INSIDE && textState.text.isEmpty()) {

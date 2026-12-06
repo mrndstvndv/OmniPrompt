@@ -56,6 +56,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.mrndstvndv.search.provider.model.SearchTrigger
 import com.mrndstvndv.search.provider.model.TriggerMatch
+import com.mrndstvndv.search.ui.theme.LocalIsDarkTheme
 import com.mrndstvndv.search.ui.theme.MotionSpeed
 import com.mrndstvndv.search.ui.theme.effectsSpec
 import com.mrndstvndv.search.ui.theme.spatialSpec
@@ -114,6 +115,8 @@ fun SearchField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     onBackspaceAtStart: (() -> Unit)? = null,
+    snowState: SnowSimulationState? = null,
+    snowEnabled: Boolean = false,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val shape = RoundedCornerShape(50)
@@ -203,6 +206,20 @@ fun SearchField(
                         colors = colors,
                         shape = shape,
                     )
+
+                    if (snowEnabled && snowState != null) {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .fillMaxSize()
+                                    .clip(shape)
+                                    .searchBarFrostOverlay(
+                                        state = snowState,
+                                        enabled = true,
+                                        isDarkTheme = LocalIsDarkTheme.current,
+                                    ),
+                        )
+                    }
 
                     Row(
                         modifier =

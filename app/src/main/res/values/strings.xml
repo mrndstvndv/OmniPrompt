@@ -135,6 +135,13 @@
     <string name="appearance_settings_icon_hidden">Hidden</string>
     <string name="appearance_search_bar_bottom">Search bar at bottom</string>
     <string name="appearance_search_bar_bottom_subtitle">Place search bar below results instead of above.</string>
+    <string name="appearance_section_seasonal">Seasonal</string>
+    <string name="appearance_section_seasonal_subtitle">Holiday extras that appear automatically in December.</string>
+    <string name="appearance_december_snow">Winter snow</string>
+    <string name="appearance_december_snow_subtitle">Show falling snow and frost around the search bar during December.</string>
+    <string name="snow_banner_title">Winter snow is active</string>
+    <string name="snow_banner_subtitle">Tap to disable in Appearance settings</string>
+    <string name="snow_banner_action_description">Open snow setting</string>
 
     <!-- Behavior settings -->
     <string name="behavior_enable_animations">Enable animations</string>
@@ -718,6 +725,9 @@ Example: -f, ba+bv, $1 → resolves to -f, ba+bv, url</string>
     <string name="updates_up_to_date">App is up to date</string>
     <string name="updates_up_to_date_desc">You are running the latest version (%s).</string>
     <string name="updates_new_version_available">New update available</string>
+    <string name="updates_prerelease_available">Pre-release available</string>
+    <string name="updates_current_version">You have %1$s</string>
+    <string name="updates_download">Download</string>
     <string name="updates_error">Check failed</string>
     <string name="updates_error_desc">Could not connect to GitHub to check for updates.</string>
     <string name="updates_check_prerelease">Check pre-release builds</string>
