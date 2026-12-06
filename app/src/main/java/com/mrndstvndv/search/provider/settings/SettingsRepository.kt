@@ -86,6 +86,10 @@ class SettingsRepository(
 
         private const val KEY_REVEAL_ANIMATION_ENABLED = "reveal_animation_enabled"
         private const val DEFAULT_REVEAL_ANIMATION_ENABLED = true
+
+        private const val KEY_DECEMBER_SNOW_ENABLED = "december_snow_enabled"
+        private const val DEFAULT_DECEMBER_SNOW_ENABLED = true
+        private const val KEY_DISMISSED_SNOW_BANNER_YEAR = "dismissed_snow_banner_year"
     }
 
     private val appContext: Context = context.applicationContext
@@ -180,6 +184,12 @@ class SettingsRepository(
     private val _revealAnimationEnabled = MutableStateFlow(DEFAULT_REVEAL_ANIMATION_ENABLED)
     val revealAnimationEnabled: StateFlow<Boolean> = _revealAnimationEnabled
 
+    private val _decemberSnowEnabled = MutableStateFlow(DEFAULT_DECEMBER_SNOW_ENABLED)
+    val decemberSnowEnabled: StateFlow<Boolean> = _decemberSnowEnabled
+
+    private val _dismissedSnowBannerYear = MutableStateFlow(0)
+    val dismissedSnowBannerYear: StateFlow<Int> = _dismissedSnowBannerYear
+
     init {
         if (scope != null) {
             scope.launch(Dispatchers.IO) {
@@ -210,6 +220,8 @@ class SettingsRepository(
                 _latestUpdate.value = loadLatestUpdate()
                 _checkPrereleaseBuilds.value = loadCheckPrereleaseBuilds()
                 _revealAnimationEnabled.value = loadRevealAnimationEnabled()
+                _decemberSnowEnabled.value = loadDecemberSnowEnabled()
+                _dismissedSnowBannerYear.value = loadDismissedSnowBannerYear()
             }
         } else {
             _translucentResultsEnabled.value = loadTranslucentResultsEnabled()
@@ -239,6 +251,8 @@ class SettingsRepository(
             _latestUpdate.value = loadLatestUpdate()
             _checkPrereleaseBuilds.value = loadCheckPrereleaseBuilds()
             _revealAnimationEnabled.value = loadRevealAnimationEnabled()
+            _decemberSnowEnabled.value = loadDecemberSnowEnabled()
+            _dismissedSnowBannerYear.value = loadDismissedSnowBannerYear()
         }
     }
 
@@ -299,6 +313,16 @@ class SettingsRepository(
     fun setRevealAnimationEnabled(enabled: Boolean) {
         preferences.edit { putBoolean(KEY_REVEAL_ANIMATION_ENABLED, enabled) }
         _revealAnimationEnabled.value = enabled
+    }
+
+    fun setDecemberSnowEnabled(enabled: Boolean) {
+        preferences.edit { putBoolean(KEY_DECEMBER_SNOW_ENABLED, enabled) }
+        _decemberSnowEnabled.value = enabled
+    }
+
+    fun setDismissedSnowBannerYear(year: Int) {
+        preferences.edit { putInt(KEY_DISMISSED_SNOW_BANNER_YEAR, year) }
+        _dismissedSnowBannerYear.value = year
     }
 
     fun setProviderEnabled(
@@ -374,6 +398,18 @@ class SettingsRepository(
         preferences.getBoolean(
             KEY_REVEAL_ANIMATION_ENABLED,
             DEFAULT_REVEAL_ANIMATION_ENABLED,
+        )
+
+    private fun loadDecemberSnowEnabled(): Boolean =
+        preferences.getBoolean(
+            KEY_DECEMBER_SNOW_ENABLED,
+            DEFAULT_DECEMBER_SNOW_ENABLED,
+        )
+
+    private fun loadDismissedSnowBannerYear(): Int =
+        preferences.getInt(
+            KEY_DISMISSED_SNOW_BANNER_YEAR,
+            0,
         )
 
     private fun loadMotionPreferences(): MotionPreferences =

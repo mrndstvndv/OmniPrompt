@@ -64,6 +64,7 @@ class BackupRestoreManager(
         private const val KEY_THEME_MODE = "themeMode"
         private const val KEY_COLOR_PALETTE = "colorPalette"
         private const val KEY_PURE_BLACK = "pureBlack"
+        private const val KEY_DECEMBER_SNOW_ENABLED = "decemberSnowEnabled"
 
         // Behavior Keys
         private const val KEY_ANIMATIONS_ENABLED = "animationsEnabled"
@@ -202,6 +203,7 @@ class BackupRestoreManager(
             appearance.put(KEY_THEME_MODE, settingsRepository.themePreferences.value.mode.name)
             appearance.put(KEY_COLOR_PALETTE, settingsRepository.themePreferences.value.palette.name)
             appearance.put(KEY_PURE_BLACK, settingsRepository.themePreferences.value.pureBlack)
+            appearance.put(KEY_DECEMBER_SNOW_ENABLED, settingsRepository.decemberSnowEnabled.value)
             providerSettings.put(KEY_APPEARANCE, appearance)
 
             // Behavior settings
@@ -501,6 +503,11 @@ class BackupRestoreManager(
                         }
                         if (appearanceJson.has(KEY_PURE_BLACK)) {
                             settingsRepository.setPureBlack(appearanceJson.optBoolean(KEY_PURE_BLACK, false))
+                        }
+                        if (appearanceJson.has(KEY_DECEMBER_SNOW_ENABLED)) {
+                            settingsRepository.setDecemberSnowEnabled(
+                                appearanceJson.optBoolean(KEY_DECEMBER_SNOW_ENABLED, true),
+                            )
                         }
                         settingsRestored++
                     } catch (e: Exception) {

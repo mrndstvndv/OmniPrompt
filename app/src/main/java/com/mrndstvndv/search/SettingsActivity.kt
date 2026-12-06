@@ -118,9 +118,13 @@ class SettingsActivity : ComponentActivity() {
                 remember {
                     when (intent.getStringExtra(EXTRA_SCREEN)) {
                         SCREEN_PROVIDERS -> Providers
+                        SCREEN_APPEARANCE -> Appearance
                         else -> Home
                     }
                 }
+            var highlightDecemberSnow by remember {
+                mutableStateOf(intent.getBooleanExtra(EXTRA_HIGHLIGHT_SNOW, false))
+            }
             val backStack = rememberNavBackStack(initialScreen)
 
             val appName = getString(R.string.app_name)
@@ -228,7 +232,15 @@ class SettingsActivity : ComponentActivity() {
                             RoundedScreen {
                                 AppearanceSettingsScreen(
                                     settingsRepository = settingsRepository,
-                                    onBack = { backStack.removeLastOrNull() },
+                                    highlightDecemberSnow = highlightDecemberSnow,
+                                    onHighlightConsumed = { highlightDecemberSnow = false },
+                                    onBack = {
+                                        if (backStack.size <= 1) {
+                                            finish()
+                                        } else {
+                                            backStack.removeLastOrNull()
+                                        }
+                                    },
                                 )
                             }
                         }
@@ -407,6 +419,8 @@ class SettingsActivity : ComponentActivity() {
         private const val GITHUB_REPOSITORY_URL = "https://github.com/mrndstvndv/Search"
         const val EXTRA_SCREEN = "screen"
         const val SCREEN_PROVIDERS = "providers"
+        const val SCREEN_APPEARANCE = "appearance"
+        const val EXTRA_HIGHLIGHT_SNOW = "highlight_snow"
     }
 
     override fun onResume() {

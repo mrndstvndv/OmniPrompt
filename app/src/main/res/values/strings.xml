@@ -135,6 +135,13 @@
     <string name="appearance_settings_icon_hidden">Hidden</string>
     <string name="appearance_search_bar_bottom">Search bar at bottom</string>
     <string name="appearance_search_bar_bottom_subtitle">Place search bar below results instead of above.</string>
+    <string name="appearance_section_seasonal">Seasonal</string>
+    <string name="appearance_section_seasonal_subtitle">Holiday extras that appear automatically in December.</string>
+    <string name="appearance_december_snow">Winter snow</string>
+    <string name="appearance_december_snow_subtitle">Show falling snow and frost around the search bar during December.</string>
+    <string name="snow_banner_title">Winter snow is active</string>
+    <string name="snow_banner_subtitle">Tap to disable in Appearance settings</string>
+    <string name="snow_banner_action_description">Open snow setting</string>
 
     <!-- Behavior settings -->
     <string name="behavior_enable_animations">Enable animations</string>
